@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harmonograph (equations)</title>
+<style>
+/* VOICE: quiet, precise, a lab instrument for drawing.
+   IDEA: a pen plotter's sheet of paper beside its control desk of pendulum dials.
+   PICTURE: the live trace, large, on a paper sheet with the pen nib at the current point.
+   COLOUR and TYPE: paper and graphite; the trace's own hue is the only accent. System UI fonts, tabular numbers.
+   LAYOUT: sheet and equations left, control desk right; stacks below 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#15161a);--paper:light-dark(#ffffff,#1d1f24);--ink:light-dark(#1b1c1f,#e8e8ea);--mute:light-dark(#6b6d73,#9a9ca3);--line:light-dark(#d9d6cf,#2c2f36);--knob:light-dark(#1b1c1f,#e8e8ea);--acc:#ff007a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1360px;margin:0 auto;padding:clamp(14px,2.5vw,28px);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(14px,2vw,24px);align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.left{display:grid;gap:clamp(14px,2vw,20px)}
+.sheet,.eqcard{background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgba(0,0,0,.35)}
+.eqcard{padding:14px 16px}
+.eqcard h2{font-size:17px;margin:0 0 6px}
+.eqcard h3{font-size:13px;margin:14px 0 4px;color:var(--mute);font-weight:600}
+.math{font:15px/1.9 "Cambria Math","STIX Two Math","Times New Roman",serif;overflow-x:auto;white-space:nowrap}
+.math var{font-style:italic}
+.legend{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:13px;margin:6px 0 0}
+.legend dt{font-weight:600}.legend dd{margin:0;color:var(--mute)}
+.fig{position:relative;aspect-ratio:1/1;width:100%}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.cap{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.cap b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.05;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+</style>
+<main class="wrap">
+  <div class="left">
+  <section class="sheet" aria-label="Drawing">
+    <div class="fig" id="fig"><canvas id="cv" aria-label="Harmonograph trace"></canvas></div>
+    <div class="cap"><span>t = <b id="tOut">0</b> / <span id="tTarget">200</span></span><span id="modeOut">Compound harmonograph</span><span>Drag to pan · scroll or pinch to zoom · double-click to fit</span></div>
+  </section>
+  <section class="eqcard" aria-label="Equations">
+    <h2>The equations behind the drawing</h2>
+    <div class="math">
+      <var>x</var>(<var>t</var>) = <var>A</var><sub>X1</sub> sin(<var>f</var><sub>X1</sub><var>t</var> + <var>φ</var><sub>X1</sub>) <var>e</var><sup>−<var>d</var><sub>X1</sub><var>t</var></sup> + <var>A</var><sub>X2</sub> sin(<var>f</var><sub>X2</sub><var>t</var> + <var>φ</var><sub>X2</sub>) <var>e</var><sup>−<var>d</var><sub>X2</sub><var>t</var></sup><span class="rotEq"> + <var>A</var><sub>R</sub> sin(<var>f</var><sub>R</sub><var>t</var> + <var>φ</var><sub>R</sub>) <var>e</var><sup>−<var>d</var><sub>R</sub><var>t</var></sup></span><br>
+      <var>y</var>(<var>t</var>) = <var>A</var><sub>Y1</sub> sin(<var>f</var><sub>Y1</sub><var>t</var> + <var>φ</var><sub>Y1</sub>) <var>e</var><sup>−<var>d</var><sub>Y1</sub><var>t</var></sup> + <var>A</var><sub>Y2</sub> sin(<var>f</var><sub>Y2</sub><var>t</var> + <var>φ</var><sub>Y2</sub>) <var>e</var><sup>−<var>d</var><sub>Y2</sub><var>t</var></sup><span class="rotEq"> + <var>A</var><sub>R</sub> cos(<var>f</var><sub>R</sub><var>t</var> + <var>φ</var><sub>R</sub>) <var>e</var><sup>−<var>d</var><sub>R</sub><var>t</var></sup></span><br>
+      0 ≤ <var>t</var> ≤ <var>T</var>
+    </div>
+    <dl class="legend">
+      <dt>f</dt><dd>frequency. The ratio f<sub>X</sub> : f<sub>Y</sub> sets the figure's shape (1:2 a figure eight, 2:3 a pretzel, 3:4 a four-lobe knot).</dd>
+      <dt>φ</dt><dd>phase shift, in radians. Opens, closes and tilts the loops.</dd>
+      <dt>d</dt><dd>damping. How fast the swing dies away, pulling the trace in toward the centre.</dd>
+      <dt>A</dt><dd>amplitude, the size of each swing.</dd>
+      <dt class="rotEq">R</dt><dd class="rotEq">the rotary pendulum: it swings in a circle, so it adds sin to x and cos to y. A negative f<sub>R</sub> turns it the other way.</dd>
+      <dt>T</dt><dd>the time slider: how much of the trace is drawn.</dd>
+    </dl>
+    <h3>With the current values</h3>
+    <div class="eq" id="eq"></div>
+    <div class="bar" style="margin:8px 0 0">
+      <button id="copyEq">Copy as text</button>
+      <button id="copyTex">Copy as LaTeX</button>
+      <button id="copyGgb">Copy for GeoGebra</button>
+      <button id="copyDesmos">Copy for Desmos</button>
+    </div>
+  </section>
+  </div>
+
+  <section class="desk">
+    <style>
+    .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    button,.tog{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+    button:hover,.tog:hover{border-color:var(--mute)}
+    button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.tog:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+    button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600;min-width:92px;justify-content:center}
+    button.live{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+    .tog input{width:16px;height:16px;accent-color:var(--ink);margin:0}
+    .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}
+    @media(max-width:480px){.cols{grid-template-columns:minmax(0,1fr)}}
+    legend,.lg{font-weight:600;font-size:13px;padding:0;margin:8px 0 2px;color:var(--ink);display:block}
+    .row{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:2px 8px;align-items:center;margin:6px 0 10px}
+    .row label{font-size:13px;color:var(--mute)}
+    .row label i{font-style:normal;color:var(--ink)}
+    .row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--knob);height:22px;margin:0}
+    .row input[type=number]{grid-row:1;grid-column:2;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;width:100%;padding:3px 6px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
+    .hue input[type=range]{accent-color:var(--acc);background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);border-radius:4px;height:10px;appearance:none;-webkit-appearance:none}
+    .hue input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #000}
+    .hue input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #000}
+    details{border-top:1px solid var(--line);padding:10px 0}
+    summary{cursor:pointer;font-weight:600;font-size:13px}
+    .eq{font:13px/1.7 ui-monospace,Menlo,Consolas,monospace;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:8px 0 0}
+    select{font:inherit;font-size:14px;min-height:40px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+    .hint{grid-column:1/-1;font-size:12px;line-height:1.4;color:var(--mute);font-style:italic}
+    .note{font-size:12px;color:var(--mute);margin:6px 0 0}
+    .panel{border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:12px 14px;margin-bottom:14px}
+    .panel h2{font-size:15px;margin:0 0 2px}
+    .panel>p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+    .hidden{display:none!important}
+    </style>
+    <h1>Harmonograph</h1>
+    <p class="sub">Two damped pendulums per axis: x(t) = X₁ + X₂, y(t) = Y₁ + Y₂, each A·sin(f·t + φ)·e<sup>−d·t</sup>.</p>
+
+    <div class="bar">
+      <button class="primary" id="play">▶ Start</button>
+      <button id="restart">↺ Refresh</button>
+      <button id="sound">♪ Listen</button>
+      <label class="tog"><input type="checkbox" id="o-simple"> Show simple harmonograph</label>
+      <label class="tog"><input type="checkbox" id="o-shadow"> Show shadow curve</label>
+    </div>
+    <p class="note hidden" id="soundNote" style="margin:-6px 0 12px">Each pendulum plays as a tone (1 unit of frequency = 110 Hz): x in the left ear, y in the right. A simple ratio sounds like a musical interval, and drift is heard as a slow beat. While drawing, the tones fade with the damping.</p>
+    <div class="bar">
+      <select id="preset" aria-label="Preset"><option value="">Presets…</option></select>
+      <button id="random">Randomize</button>
+      <button id="defaults">Defaults</button>
+      <button id="fav">♥ Save favourite</button>
+      <button id="copy">Copy settings</button>
+      <button id="paste">Load settings</button>
+    </div>
+    <div id="pasteDlg" class="hidden" style="margin:-4px 0 14px">
+      <textarea id="pasteBox" rows="4" style="width:100%;font:13px ui-monospace,monospace;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)" placeholder='Paste settings JSON, e.g. {"fX1":4,"fY1":4.1}'></textarea>
+      <div class="bar" style="margin:6px 0 0"><button id="pasteGo" class="primary">Apply</button><button id="pasteX">Cancel</button></div>
+    </div>
+
+    <style>
+    .favs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+    .fv{position:relative;flex:none}
+    .fv>button:first-child{padding:0;min-height:0;width:76px;height:76px;border-radius:6px;overflow:hidden;display:block}
+    .fv canvas{width:100%;height:100%;display:block}
+    .fv .x{position:absolute;top:-6px;right:-6px;width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;justify-content:center;font-size:13px;line-height:1}
+    </style>
+    <section class="panel" aria-label="Favourites">
+      <h2>Favourites</h2>
+      <div class="favs" id="favs"></div>
+      <p class="note" id="favNote"></p>
+    </section>
+
+    <style>
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+    .chips button{min-height:36px;padding:0 10px;font-variant-numeric:tabular-nums}
+    .chips button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+    .readout{font-size:13px;margin:2px 0 8px;line-height:1.55}
+    .readout b{font-variant-numeric:tabular-nums}
+    .gal{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:4px;align-items:center;margin-top:8px;max-height:560px;overflow-y:auto}
+    .gal .h{font-size:12px;color:var(--mute);text-align:center;position:sticky;top:0;background:var(--paper);padding:2px 0;z-index:1}
+    .gal .rl{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+    .gal button{padding:0;min-height:0;aspect-ratio:1/1;width:100%;border-radius:4px;overflow:hidden;display:block}
+    .gal canvas{width:100%;height:100%;display:block}
+    </style>
+    <section class="panel" aria-label="Ratio helper">
+      <h2>Harmony helper</h2>
+      <p>Pick a frequency ratio for x : y. Simple whole-number ratios give closed, symmetrical figures. A small drift makes the figure slowly turn as it decays, which gives the woven look.</p>
+      <div class="chips" id="chips"></div>
+      <div class="cols" id="colHarm"></div>
+      <div class="readout" id="ratioOut"></div>
+      <label class="tog"><input type="checkbox" id="snap"> Snap frequency sliders to quarter steps</label>
+      <details id="galDet" style="margin-top:12px">
+        <summary>Ratio gallery</summary>
+        <p class="note">Rows are x : y ratios, columns the phase of the y pendulums (x starts at 0). Each one uses your current drift, damping, amplitudes, colours and options (such as the rotary pendulum). Click one to load it.</p>
+        <div class="gal" id="gal"></div>
+      </details>
+    </section>
+
+    <div class="cols">
+      <div id="colX"><span class="lg">Pendulums in x</span></div>
+      <div id="colY"><span class="lg">Pendulums in y</span></div>
+    </div>
+    <div class="cols" id="colMisc"></div>
+    <style>
+    .bgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 12px}
+    .bgrow span{font-size:13px;color:var(--mute);margin-right:4px}
+    .sw{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
+    .sw.on{outline:2px solid var(--ink);outline-offset:2px}
+    .bgpick{width:44px;height:36px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--paper);cursor:pointer}
+    .opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+    </style>
+    <div class="bgrow" id="bgrow"><span>Background</span></div>
+    <div id="shadowBox" class="hidden"><span class="lg">Shadow curve</span><div class="cols" id="colShadow"></div></div>
+
+    <section style="border-top:1px solid var(--line);padding-top:6px">
+      <span class="lg">Options</span>
+      <div class="opts">
+        <label class="tog"><input type="checkbox" id="o-fade"> Fading ink</label>
+        <label class="tog"><input type="checkbox" id="o-rainbow"> Colour along the curve</label>
+        <label class="tog"><input type="checkbox" id="o-pend"> Show pendulums</label>
+        <label class="tog"><input type="checkbox" id="o-rotary"> Add rotary pendulum</label>
+      </div>
+      <div class="cols" id="colStyle"></div>
+      <div id="rotBox" class="hidden"><span class="lg">Rotary pendulum</span><div class="cols" id="colRot"></div></div>
+    </section>
+
+    <details>
+      <summary>Amplitudes and pen</summary>
+      <div class="cols" id="colAmp"></div>
+    </details>
+
+    <section style="border-top:1px solid var(--line);padding-top:10px">
+      <span class="lg">Export</span>
+      <div class="bar hidden" id="exportBar" style="margin:6px 0 0">
+        <select id="pngSize" aria-label="PNG size"><option value="1200">1200 px</option><option value="2400" selected>2400 px</option><option value="4800">4800 px (poster)</option></select>
+        <button id="png">Save PNG</button>
+        <button id="svg">Save SVG</button>
+        <button id="rec" class="hidden">● Record video</button>
+      </div>
+      <p class="note" id="exportNote">Saving PNG, SVG and video works when you open the downloaded HTML file in a browser. In this viewer, use Copy settings or the equation buttons instead.</p>
+    </section>
+    <p class="note" id="msg" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TAU = 6.2832;
+const P = [ // key, label, min, max, step, default, column
+ ["fX1","frequencyX<sub>1</sub>",0,10,.001,4,"colX"],
+ ["fX2","frequencyX<sub>2</sub>",0,10,.001,4,"colX"],
+ ["pX1","phaseshiftX<sub>1</sub>",0,TAU,.01,1.88,"colX"],
+ ["pX2","phaseshiftX<sub>2</sub>",0,TAU,.01,2.61,"colX"],
+ ["dX1","dampingX<sub>1</sub>",0,.05,.001,.03,"colX"],
+ ["dX2","dampingX<sub>2</sub>",0,.05,.001,.01,"colX"],
+ ["fY1","frequencyY<sub>1</sub>",0,10,.001,4.1,"colY"],
+ ["fY2","frequencyY<sub>2</sub>",0,10,.001,4,"colY"],
+ ["pY1","phaseshiftY<sub>1</sub>",0,TAU,.01,.35,"colY"],
+ ["pY2","phaseshiftY<sub>2</sub>",0,TAU,.01,4.02,"colY"],
+ ["dY1","dampingY<sub>1</sub>",0,.05,.001,.03,"colY"],
+ ["dY2","dampingY<sub>2</sub>",0,.05,.001,.01,"colY"],
+ ["speed","speed",0,1,.01,.5,"colMisc"],
+ ["time","time",0,200,.1,64.3,"colMisc"],
+ ["colour","colour (hue)",0,1,.01,.92,"colMisc"],
+ ["colour2","shadow colour",0,1,.01,.22,"colShadow"],
+ ["vis","shadow saturation",0,1,.01,.4,"colShadow"],
+ ["shD","shadow distance",0,.3,.005,.07,"colShadow"],
+ ["shA","shadow angle (degrees)",0,360,1,45,"colShadow"],
+ ["fadeAmt","fade strength",0,1,.05,.75,"colStyle"],
+ ["hueSpan","hue change along the curve",-1,1,.01,.35,"colStyle"],
+ ["fR","frequencyR",-10,10,.001,1.003,"colRot"],
+ ["pR","phaseshiftR",0,TAU,.01,0,"colRot"],
+ ["dR","dampingR",0,.05,.001,.005,"colRot"],
+ ["aR","amplitudeR",0,1,.01,.5,"colRot"],
+ ["aX1","amplitudeX<sub>1</sub>",0,1,.01,1,"colAmp"],
+ ["aX2","amplitudeX<sub>2</sub>",0,1,.01,1,"colAmp"],
+ ["aY1","amplitudeY<sub>1</sub>",0,1,.01,1,"colAmp"],
+ ["aY2","amplitudeY<sub>2</sub>",0,1,.01,1,"colAmp"],
+ ["lw","line width",.25,3,.05,1,"colAmp"],
+ ["res","samples per unit of t",20,400,10,100,"colAmp"],
+ ["hBase","base frequency",.1,5,.01,1,"colHarm"],
+ ["hDet","drift (detune of y)",-.05,.05,.001,.005,"colHarm"],
+];
+const RATIOS = [[1,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,5],[5,8],[1,3],[2,5],[3,7],[4,7],[5,7],[1,4]];
+const FREQ = new Set(["fX1","fX2","fY1","fY2"]);
+const HUE = new Set(["colour","colour2"]);
+const OPTS = ["simple","shadow","fade","rainbow","pend","rotary"];
+const S = {}, inputs = {};
+const O = {simple:false, shadow:false, fade:false, rainbow:false, pend:false, rotary:false, bg:"#f6f0e1"};
+let cur = [2,3], playing = false;
+
+// ---- slider rows -------------------------------------------------------
+for (const [k,lab,mn,mx,st,df,col] of P) {
+  S[k] = df;
+  const d = document.createElement("div");
+  d.className = "row" + (HUE.has(k) ? " hue" : "");
+  d.id = "row-" + k;
+  d.innerHTML = `<label for="r-${k}"><i>${lab}</i></label><input type="number" aria-label="${k} value" min="${mn}" max="${mx}" step="${st}"><input type="range" id="r-${k}" min="${mn}" max="${mx}" step="${st}">`;
+  if (k === "hDet") d.insertAdjacentHTML("beforeend", `<small class="hint">A phase shift that grows over time:<br><span style="white-space:nowrap">sin((f+δ)t + φ) = sin(ft + (φ+δt))</span></small>`);
+  $(col).appendChild(d);
+  const [num, rng] = d.querySelectorAll("input");
+  inputs[k] = {num, rng, st};
+  const set = v => { v = +v; if (!isFinite(v)) return; S[k] = Math.min(mx, Math.max(mn, v)); sync(k); changed(k); };
+  rng.addEventListener("input", () => set(snapV(k, +rng.value)));
+  num.addEventListener("change", () => set(num.value));
+}
+function snapV(k, v){ return ($("snap").checked && FREQ.has(k)) ? Math.round(v*4)/4 : v; }
+const dec = st => Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+function sync(k){ const i = inputs[k]; i.rng.value = S[k]; i.num.value = (+S[k]).toFixed(dec(i.st)); }
+function syncAll(){ for (const k in inputs) sync(k); updateVis(); }
+const DEFAULTS = Object.fromEntries(P.map(p => [p[0], p[5]]));
+
+// ---- maths -------------------------------------------------------------
+const comp = (a,f,p,d,t) => a*Math.sin(t*f+p)*Math.exp(-d*t);
+function pointFn(Q, o){
+  return t => {
+    let x = comp(Q.aX1,Q.fX1,Q.pX1,Q.dX1,t), y = comp(Q.aY1,Q.fY1,Q.pY1,Q.dY1,t);
+    if (!o.simple) { x += comp(Q.aX2,Q.fX2,Q.pX2,Q.dX2,t); y += comp(Q.aY2,Q.fY2,Q.pY2,Q.dY2,t); }
+    if (o.rotary) { const e = Q.aR*Math.exp(-Q.dR*t), a = Q.fR*t + Q.pR; x += e*Math.sin(a); y += e*Math.cos(a); }
+    return [x,y];
+  };
+}
+function parts(Q, o){ // amplitude and damping of each active pendulum
+  const L = [[Q.aX1,Q.dX1],[Q.aY1,Q.dY1]];
+  if (!o.simple) L.push([Q.aX2,Q.dX2],[Q.aY2,Q.dY2]);
+  if (o.rotary) L.push([Q.aR,Q.dR],[Q.aR,Q.dR]);
+  return L;
+}
+function extentOf(Q, o){
+  let ex = o.simple ? Math.max(Q.aX1,Q.aY1) : Math.max(Q.aX1+Q.aX2, Q.aY1+Q.aY2);
+  if (o.rotary) ex += Q.aR;
+  return Math.max(ex, .1);
+}
+function hsv(h,s,v){
+  h = ((h%1)+1)%1*6; const i = Math.floor(h), f = h-i, p = v*(1-s), q = v*(1-s*f), u = v*(1-s*(1-f));
+  const [r,g,b] = [[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][i%6];
+  return `rgb(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)})`;
+}
+function lum(h){ const n = parseInt(h.slice(1),16), c = [n>>16&255, n>>8&255, n&255].map(v => { v/=255; return v <= .03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }); return .2126*c[0]+.7152*c[1]+.0722*c[2]; }
+const inkOn = bg => lum(bg) > .45 ? "#1b1c1f" : "#f2f2f2";
+
+function sample(Q, o, res){
+  const T = Q.time, n = Math.max(2, Math.ceil(T*res)), a = new Float64Array((n+1)*2), pt = pointFn(Q,o);
+  for (let i=0;i<=n;i++){ const [x,y] = pt(T*i/n); a[2*i]=x; a[2*i+1]=y; }
+  return a;
+}
+// strokes: one plain stroke, or short pieces whose colour, opacity and width follow t
+function strokes(Q, o, n){
+  const T = Q.time, L = parts(Q,o), sumA = L.reduce((s,[a]) => s+a, 0) || 1;
+  const env = t => L.reduce((s,[a,d]) => s + a*Math.exp(-d*t), 0)/sumA;
+  const e0 = env(0), eT = env(T), span = e0 - eT;
+  const fresh = t => span > 1e-4 ? (env(t)-eT)/span : (T ? 1 - t/T : 1);
+  const layers = [];
+  if (o.shadow && !o.simple) { const r = Q.shA*Math.PI/180; layers.push({dx:Q.shD*Math.cos(r), dy:Q.shD*Math.sin(r), h:Q.colour2, s:Q.vis}); }
+  layers.push({dx:0, dy:0, h:Q.colour, s:1});
+  const out = [];
+  for (const Ly of layers) {
+    if (!o.fade && !o.rainbow) { out.push({...Ly, i0:0, i1:n, col:hsv(Ly.h,Ly.s,1), al:1, w:Q.lw}); continue; }
+    const CH = 24;
+    for (let s=0; s<n; s+=CH) {
+      const e = Math.min(n, s+CH), tm = T*(s+e)/2/n, w = o.fade ? fresh(tm) : 1;
+      out.push({...Ly, i0:s, i1:e,
+        col: hsv(Ly.h + (o.rainbow && T ? Q.hueSpan*tm/200 : 0), Ly.s, 1),
+        al: o.fade ? 1 - .92*Q.fadeAmt*(1-w) : 1,
+        w: Q.lw*(o.fade ? 1 - .65*Q.fadeAmt*(1-w) : 1)});
+    }
+  }
+  return out;
+}
+
+function drawScene(g, W, H, Q, o, opt = {}){
+  const v = opt.view || {cx:0, cy:0, zoom:1}, k = opt.k || 1;
+  g.fillStyle = o.bg; g.fillRect(0,0,W,H);
+  const sc = Math.min(W,H)/2/(extentOf(Q,o)*1.08)*v.zoom;
+  const tx = x => W/2 + (x-v.cx)*sc, ty = y => H/2 - (y-v.cy)*sc;
+  const a = sample(Q, o, opt.res || Q.res), n = a.length/2 - 1;
+  g.lineJoin = g.lineCap = "round";
+  for (const s of strokes(Q, o, n)) {
+    g.beginPath();
+    for (let i=s.i0;i<=s.i1;i++){ const X = tx(a[2*i]+s.dx), Y = ty(a[2*i+1]+s.dy); i===s.i0 ? g.moveTo(X,Y) : g.lineTo(X,Y); }
+    g.globalAlpha = s.al; g.strokeStyle = s.col; g.lineWidth = s.w*(opt.lw || k); g.stroke();
+  }
+  g.globalAlpha = 1;
+  if (opt.nib) { const [px,py] = pointFn(Q,o)(Q.time); g.beginPath(); g.arc(tx(px),ty(py),3.5*k,0,7); g.fillStyle = inkOn(o.bg); g.fill(); }
+  if (opt.pend) drawPendulums(g, W, H, Q, o, k);
+}
+
+function drawPendulums(g, W, H, Q, o, k){
+  const t = Q.time, ink = inkOn(o.bg);
+  const L = [["X₁",Q.aX1,Q.fX1,Q.pX1,Q.dX1,"x"],["Y₁",Q.aY1,Q.fY1,Q.pY1,Q.dY1,"y"]];
+  if (!o.simple) L.splice(1,0,["X₂",Q.aX2,Q.fX2,Q.pX2,Q.dX2,"x"]), L.push(["Y₂",Q.aY2,Q.fY2,Q.pY2,Q.dY2,"y"]);
+  const n = L.length + (o.rotary ? 1 : 0), bw = Math.min(W*.42, 70*k*n + 20*k), bh = Math.min(H*.26, 120*k), x0 = 10*k, y0 = 10*k;
+  g.save();
+  g.globalAlpha = .88; g.fillStyle = o.bg; g.strokeStyle = ink; g.lineWidth = .6*k;
+  g.beginPath(); g.roundRect ? g.roundRect(x0,y0,bw,bh,6*k) : g.rect(x0,y0,bw,bh); g.fill(); g.globalAlpha = .35; g.stroke(); g.globalAlpha = 1;
+  const step = bw/n, rod = bh*.6, pivotY = y0 + 12*k;
+  g.font = `${11*k}px system-ui,sans-serif`; g.textAlign = "center"; g.fillStyle = ink;
+  L.forEach(([lab,a,f,p,d,ax], i) => {
+    const cx = x0 + step*(i+.5), th = .55*a*Math.sin(f*t+p)*Math.exp(-d*t);
+    const bx = cx + rod*Math.sin(th), by = pivotY + rod*Math.cos(th);
+    g.strokeStyle = ink; g.lineWidth = 1.2*k; g.beginPath(); g.moveTo(cx,pivotY); g.lineTo(bx,by); g.stroke();
+    g.beginPath(); g.arc(cx,pivotY,2*k,0,7); g.fill();
+    g.fillStyle = ax === "x" ? hsv(Q.colour,1,.85) : hsv(Q.colour+.5,1,.85);
+    g.beginPath(); g.arc(bx,by,(4+4*a)*k,0,7); g.fill();
+    g.fillStyle = ink; g.fillText(lab, cx, y0 + bh - 6*k);
+  });
+  if (o.rotary) {
+    const cx = x0 + step*(n-.5), cy = pivotY + rod*.55, r = rod*.4, e = Math.exp(-Q.dR*t), ang = Q.fR*t + Q.pR;
+    g.strokeStyle = ink; g.globalAlpha = .4; g.lineWidth = k; g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = hsv(Q.colour+.25,1,.85); g.beginPath(); g.arc(cx + r*e*Math.sin(ang), cy - r*e*Math.cos(ang), (4+4*Q.aR)*k, 0, 7); g.fill();
+    g.fillStyle = ink; g.fillText("R", cx, y0 + bh - 6*k);
+  }
+  g.restore();
+}
+
+// ---- main view ---------------------------------------------------------
+const cv = $("cv"), ctx = cv.getContext("2d"), fig = $("fig");
+let view = {cx:0, cy:0, zoom:1};
+function fit(){ view = {cx:0, cy:0, zoom:1}; draw(); }
+function draw(){
+  const dpr = window.devicePixelRatio || 1, W = fig.clientWidth, H = fig.clientHeight;
+  if (!W) return;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawScene(ctx, W, H, S, O, {view, nib:true, pend:O.pend});
+  $("tOut").textContent = S.time.toFixed(1);
+  document.documentElement.style.setProperty("--acc", hsv(S.colour,1,1));
+  audioUpdate();
+}
+let raf = 0; const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+const ro = new ResizeObserver(redraw); ro.observe(fig);
+
+const ptrs = new Map(); let pinch0 = null;
+const scNow = () => Math.min(fig.clientWidth,fig.clientHeight)/2/(extentOf(S,O)*1.08)*view.zoom;
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX,e.clientY]); });
+cv.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX,e.clientY]);
+  if (ptrs.size === 1) { const sc = scNow(); view.cx -= (e.clientX-prev[0])/sc; view.cy += (e.clientY-prev[1])/sc; redraw(); }
+  else if (ptrs.size === 2) {
+    const [p1,p2] = [...ptrs.values()], d = Math.hypot(p1[0]-p2[0], p1[1]-p2[1]);
+    if (pinch0) { view.zoom = Math.min(50, Math.max(.2, view.zoom*d/pinch0)); redraw(); }
+    pinch0 = d;
+  }
+});
+const up = e => { ptrs.delete(e.pointerId); pinch0 = null; };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+cv.addEventListener("wheel", e => { e.preventDefault(); view.zoom = Math.min(50, Math.max(.2, view.zoom*Math.exp(-e.deltaY*.0015))); redraw(); }, {passive:false});
+cv.addEventListener("dblclick", fit);
+
+// ---- animation: time runs once from its current value up to the target, rate × speed ----
+const RATE = 20; // units of t per second at speed 1
+let last = 0, target = 200, rec = null;
+function tick(now){
+  if (!playing) return;
+  const dt = last ? (now-last)/1000 : 0; last = now;
+  S.time = Math.min(target, S.time + dt*RATE*Math.max(S.speed,.02));
+  sync("time"); draw();
+  if (S.time >= target) { setPlaying(false); return; }
+  requestAnimationFrame(tick);
+}
+function setPlaying(v){
+  playing = v; last = 0;
+  $("play").textContent = v ? "❚❚ Stop" : "▶ Start";
+  if (v) { if (S.time >= target) S.time = 0; requestAnimationFrame(tick); }
+  else { if (rec && rec.state === "recording") rec.stop(); target = 200; $("tTarget").textContent = "200"; audioUpdate(); }
+}
+$("play").onclick = () => setPlaying(!playing);
+$("restart").onclick = () => { S.time = 0; sync("time"); fit(); };
+document.addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY/.test(e.target.tagName)) { e.preventDefault(); setPlaying(!playing); } });
+
+// ---- options -----------------------------------------------------------
+for (const k of OPTS) $("o-"+k).addEventListener("change", e => { O[k] = e.target.checked; updateVis(); if (k === "simple" || k === "rotary") fit(); else redraw(); galleryDirty(); });
+function syncChecks(){ for (const k of OPTS) $("o-"+k).checked = O[k]; }
+function updateVis(){
+  $("modeOut").textContent = (O.simple ? "Simple harmonograph (X₁, Y₁)" : "Compound harmonograph") + (O.rotary ? " + rotary" : "");
+  $("shadowBox").classList.toggle("hidden", !(O.shadow && !O.simple));
+  $("o-shadow").disabled = O.simple;
+  $("row-fadeAmt").classList.toggle("hidden", !O.fade);
+  $("row-hueSpan").classList.toggle("hidden", !O.rainbow);
+  $("rotBox").classList.toggle("hidden", !O.rotary);
+  for (const el of document.querySelectorAll(".rotEq")) el.classList.toggle("hidden", !O.rotary);
+  ratioReadout(); eqs();
+}
+function changed(k){
+  if (k === "hBase" || k === "hDet") applyRatio();
+  else { if (FREQ.has(k)) syncHelper(); eqs(); ratioReadout(); }
+  if (!["speed","time","lw","res"].includes(k)) galleryDirty();
+  redraw();
+}
+
+// ---- harmony helper ----------------------------------------------------
+for (const [p,q] of RATIOS) $("chips").insertAdjacentHTML("beforeend", `<button data-r="${p}:${q}">${p} : ${q}</button>`);
+$("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cur = b.dataset.r.split(":").map(Number); applyRatio(); });
+function applyRatio(){
+  const [p,q] = cur, c = v => Math.min(10, Math.max(0, +v.toFixed(3)));
+  S.fX1 = S.fX2 = c(S.hBase*p); S.fY2 = c(S.hBase*q); S.fY1 = c(S.hBase*q + S.hDet);
+  for (const k of FREQ) sync(k);
+  eqs(); ratioReadout(); galleryDirty(); redraw();
+}
+function best(a, b){ // closest ratio p:q with small whole numbers
+  if (a <= 0 || b <= 0) return null;
+  const g = (x,y) => y ? g(y, x%y) : x; let r = null;
+  for (let q = 1; q <= 8; q++) for (let p = 1; p <= 8; p++) {
+    if (g(p,q) !== 1) continue;
+    const drift = b - a*q/p, err = Math.abs(drift)/b;
+    if (!r || err < r.err - 1e-9) r = {p, q, drift, err};
+  }
+  return r;
+}
+function syncHelper(){ // keep base frequency and drift in step with the frequency sliders
+  const r = best(S.fX1, S.fY1); if (!r) return;
+  cur = [r.p, r.q]; S.hBase = +(S.fX1/r.p).toFixed(3); S.hDet = +r.drift.toFixed(4);
+  sync("hBase"); sync("hDet");
+}
+function ratioReadout(){
+  const T = S.time || 200;
+  const fmt = r => {
+    if (!r) return "—";
+    const slip = Math.abs(r.drift)*T, sign = r.drift > 0 ? "+" : "−";
+    let s = `<b>${r.p} : ${r.q}</b>`;
+    if (slip < .05) return s + " exact: a closed figure that retraces itself as it shrinks.";
+    s += `, drift ${sign}${Math.abs(r.drift).toFixed(3)}, so the phase slips ${slip.toFixed(2)} rad over the drawing`;
+    if (r.err > .03) return s + ". That is far from any simple ratio: try a ratio button.";
+    if (slip < 1.6) return s + ": a slow turn, open weave.";
+    if (slip < 6.3) return s + ": turns through a full cycle, dense weave.";
+    const nT = Math.round(slip/6.283); return s + `: turns about ${nT === 1 ? "once" : nT + " times"}, very busy. A smaller drift gives a clearer figure.`;
+  };
+  const r1 = best(S.fX1, S.fY1), r2 = best(S.fX2, S.fY2);
+  $("ratioOut").innerHTML = O.simple ? `Pendulum 1, x : y ≈ ${fmt(r1)}` : `Pendulum 1, x : y ≈ ${fmt(r1)}<br>Pendulum 2, x : y ≈ ${fmt(r2)}`;
+  for (const b of $("chips").children) b.classList.toggle("on", !!r1 && r1.err < .03 && b.dataset.r === `${r1.p}:${r1.q}`);
+}
+
+// ---- ratio gallery -----------------------------------------------------
+const PH = [[0,"0"],[Math.PI/8,"π/8"],[Math.PI/4,"π/4"],[3*Math.PI/8,"3π/8"],[Math.PI/2,"π/2"]];
+let galBuilt = false, galTimer = 0;
+const galQ = (p,q,ph) => ({...S, fX1:p, fX2:p, fY1:+(q + S.hDet).toFixed(3), fY2:q, pX1:0, pX2:0, pY1:+ph.toFixed(4), pY2:+ph.toFixed(4), time:200});
+function buildGallery(){
+  let h = `<span></span>` + PH.map(([,l]) => `<span class="h">φ = ${l}</span>`).join("");
+  for (const [p,q] of RATIOS) {
+    h += `<span class="rl">${p} : ${q}</span>`;
+    PH.forEach((_,j) => h += `<button data-g="${p},${q},${j}" aria-label="Load ratio ${p} to ${q}, phase ${PH[j][1]}"><canvas width="160" height="160"></canvas></button>`);
+  }
+  $("gal").innerHTML = h; galBuilt = true; renderGallery();
+}
+function renderGallery(){
+  if (!galBuilt || !$("galDet").open) return;
+  const btns = [...$("gal").querySelectorAll("button")]; let i = 0;
+  const step = () => { // a few at a time so the page stays responsive
+    const end = Math.min(btns.length, i+10);
+    for (; i<end; i++) {
+      const [p,q,j] = btns[i].dataset.g.split(",").map(Number), c = btns[i].firstChild;
+      drawScene(c.getContext("2d"), 160, 160, galQ(p,q,PH[j][0]), {...O, pend:false}, {res:30, lw:.5});
+    }
+    if (i < btns.length) requestAnimationFrame(step);
+  };
+  step();
+}
+function galleryDirty(){ clearTimeout(galTimer); galTimer = setTimeout(renderGallery, 350); }
+$("galDet").addEventListener("toggle", () => { if ($("galDet").open) galBuilt ? renderGallery() : buildGallery(); });
+$("gal").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const [p,q,j] = b.dataset.g.split(",").map(Number);
+  setPlaying(false); Object.assign(S, galQ(p,q,PH[j][0])); syncAll(); syncHelper(); fit();
+  msg(`Loaded ${p} : ${q} with y phase ${PH[j][1]}.`);
+});
+
+// ---- equations ---------------------------------------------------------
+function fmtEq(kind){
+  const f = v => (+(+v).toFixed(4)).toString();
+  const term = (a,fr,p,d,fn="sin") => kind === "tex" ? `${f(a)}\\${fn}(${f(fr)}t + ${f(p)})e^{-${f(d)}t}`
+    : kind === "ggb" ? `${f(a)}*${fn}(${f(fr)}*t+${f(p)})*exp(-${f(d)}*t)`
+    : kind === "desmos" ? `${f(a)}\\${fn}(${f(fr)}t+${f(p)})e^{-${f(d)}t}`
+    : `${f(a)}·${fn}(${f(fr)}t + ${f(p)})·e^(−${f(d)}t)`;
+  const xs = [term(S.aX1,S.fX1,S.pX1,S.dX1)], ys = [term(S.aY1,S.fY1,S.pY1,S.dY1)];
+  if (!O.simple) { xs.push(term(S.aX2,S.fX2,S.pX2,S.dX2)); ys.push(term(S.aY2,S.fY2,S.pY2,S.dY2)); }
+  if (O.rotary) { xs.push(term(S.aR,S.fR,S.pR,S.dR)); ys.push(term(S.aR,S.fR,S.pR,S.dR,"cos")); }
+  if (kind === "text") return `x(t) = ${xs.join("\n     + ")}\ny(t) = ${ys.join("\n     + ")}\nt ∈ [0, ${f(S.time)}]`;
+  const X = xs.join(" + "), Y = ys.join(" + ");
+  if (kind === "tex") return `x(t) = ${X}\\\\\ny(t) = ${Y}\\\\\n0 \\le t \\le ${f(S.time)}`;
+  if (kind === "ggb") return `Curve(${X.replace(/ /g,"")}, ${Y.replace(/ /g,"")}, t, 0, ${f(S.time)})`;
+  return `\\left(${X.replace(/ /g,"")},\\ ${Y.replace(/ /g,"")}\\right)`;
+}
+function eqs(){ $("eq").textContent = fmtEq("text"); }
+async function copyText(t, what){ try { await navigator.clipboard.writeText(t); msg(what + " copied."); } catch { $("eq").textContent = t; msg("Clipboard unavailable: the text is shown in the equations box, select and copy it."); } }
+$("copyEq").onclick = () => copyText(fmtEq("text"), "Equations");
+$("copyTex").onclick = () => copyText(fmtEq("tex"), "LaTeX");
+$("copyGgb").onclick = () => copyText(fmtEq("ggb"), "GeoGebra command (paste it into the Input bar)");
+$("copyDesmos").onclick = () => copyText(fmtEq("desmos"), `Desmos expression (set t from 0 to ${(+S.time).toFixed(1)} after pasting)`);
+
+// ---- sound -------------------------------------------------------------
+let ac = null, voices = [];
+function audioStart(){
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { msg("Sound isn't supported in this browser."); return; }
+  ac = new AC(); const master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
+  voices = ["X1","X2","Y1","Y2","R"].map(id => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g);
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = id[0] === "X" ? -.75 : id[0] === "Y" ? .75 : 0; g.connect(p); p.connect(master); } else g.connect(master);
+    o.start(); return {id, o, g};
+  });
+  $("sound").textContent = "♪ Stop sound"; $("sound").classList.add("live"); $("soundNote").classList.remove("hidden");
+  audioUpdate();
+}
+function audioStop(){ if (ac) ac.close(); ac = null; voices = []; $("sound").textContent = "♪ Listen"; $("sound").classList.remove("live"); $("soundNote").classList.add("hidden"); }
+function audioUpdate(){
+  if (!ac) return;
+  const now = ac.currentTime, t = S.time;
+  const spec = {X1:[S.fX1,S.aX1,S.dX1,true], X2:[S.fX2,S.aX2,S.dX2,!O.simple], Y1:[S.fY1,S.aY1,S.dY1,true], Y2:[S.fY2,S.aY2,S.dY2,!O.simple], R:[S.fR,S.aR,S.dR,O.rotary]};
+  for (const v of voices) {
+    const [f,a,d,on] = spec[v.id], hz = Math.abs(f)*110;
+    v.o.frequency.setTargetAtTime(Math.max(hz, 20), now, .03);
+    v.g.gain.setTargetAtTime(on && hz >= 20 ? .12*a*(playing ? Math.exp(-d*t) : 1) : 0, now, .05);
+  }
+}
+$("sound").onclick = () => ac ? audioStop() : audioStart();
+
+// ---- background --------------------------------------------------------
+const BGS = [["White","#ffffff"],["Cream","#f6f0e1"],["Pale grey","#e6e7ea"],["Sky","#dcecf7"],["Midnight","#0e1726"],["Charcoal","#1f2125"],["Black","#000000"],["Deep green","#0f2a22"]];
+for (const [n,c] of BGS) $("bgrow").insertAdjacentHTML("beforeend", `<button class="sw" data-bg="${c}" title="${n}" aria-label="${n} background" style="background:${c}"></button>`);
+$("bgrow").insertAdjacentHTML("beforeend", `<input type="color" class="bgpick" id="bgPick" aria-label="Custom background colour" title="Custom colour">`);
+function setBg(c){
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+  O.bg = c.toLowerCase(); $("bgPick").value = O.bg;
+  for (const b of $("bgrow").querySelectorAll(".sw")) b.classList.toggle("on", b.dataset.bg === O.bg);
+  fig.style.background = O.bg; redraw(); galleryDirty();
+}
+$("bgrow").addEventListener("click", e => { const b = e.target.closest(".sw"); if (b) setBg(b.dataset.bg); });
+$("bgPick").addEventListener("input", e => setBg(e.target.value));
+
+// ---- presets, loading, settings ----------------------------------------
+const PRESETS = {
+  "Classic ribbon": {},
+  "Unison ellipse spiral (1:1)": {fX1:2,fX2:2,fY1:2.006,fY2:2,pX1:0,pX2:.4,pY1:1.57,pY2:2.1,dX1:.012,dX2:.006,dY1:.01,dY2:.006,time:200,colour:.58},
+  "Figure eight (1:2)": {fX1:1,fX2:1,fY1:2.004,fY2:2,pX1:0,pX2:.3,pY1:.8,pY2:1.4,dX1:.008,dX2:.004,dY1:.008,dY2:.004,time:200,colour:.02},
+  "Pretzel (2:3)": {fX1:2,fX2:2,fY1:3.004,fY2:3,pX1:1.57,pX2:1.9,pY1:0,pY2:.4,dX1:.006,dX2:.004,dY1:.006,dY2:.004,time:200,colour:.66},
+  "Lantern (3:4)": {fX1:3,fX2:3,fY1:4.002,fY2:4,pX1:0,pX2:3.1416,pY1:.3927,pY2:1.5708,dX1:.004,dX2:.02,dY1:.004,dY2:.02,aX2:.4,aY2:.4,time:200,colour:.8},
+  "Orbit (4:5)": {fX1:4,fX2:1,fY1:5.002,fY2:1,pX1:1.5708,pX2:0,pY1:0,pY2:4.7124,dX1:.003,dX2:.006,dY1:.003,dY2:.006,aX2:.5,aY2:.5,time:200,colour:.45},
+  "Hourglass (3:5)": {fX1:3,fX2:1,fY1:5.003,fY2:1,pX1:0,pX2:0,pY1:1.5708,pY2:1.5708,dX1:.004,dX2:.01,dY1:.004,dY2:.01,aX2:.5,aY2:.5,time:200,colour:.12},
+  "Trefoil (1:3)": {fX1:1,fX2:1,fY1:3.003,fY2:3,pX1:1.57,pX2:1.8,pY1:0,pY2:.5,dX1:.008,dX2:.005,dY1:.008,dY2:.005,time:200,colour:.92},
+  "Two-five weave (2:5)": {fX1:2,fX2:2,fY1:5.004,fY2:5,pX1:0,pX2:.6,pY1:1.1,pY2:1.5,dX1:.006,dX2:.004,dY1:.006,dY2:.004,time:200,colour:.33},
+  "Rotary loops": {fX1:3,fX2:1,fY1:3,fY2:1.004,pX1:0,pX2:0,pY1:1.5708,pY2:1.5708,dX1:.008,dX2:.006,dY1:.008,dY2:.006,time:200,colour:.85},
+  "Six-petal flower": {fX1:5,fX2:1,fY1:5,fY2:1.002,pX1:0,pX2:0,pY1:4.7124,pY2:1.5708,aX1:.6,aY1:.6,dX1:.006,dX2:.003,dY1:.006,dY2:.003,time:200,colour:.55},
+  "Shell spiral": {fX1:2,fX2:2,fY1:2,fY2:2,pX1:0,pX2:1,pY1:1.5708,pY2:2.5708,dX1:.025,dX2:.015,dY1:.025,dY2:.015,time:200,colour:.07},
+  "Tight spiral": {fX1:5,fX2:5,fY1:5.02,fY2:5,pX1:0,pX2:.3,pY1:1.57,pY2:1.9,dX1:.02,dX2:.02,dY1:.02,dY2:.02,time:160,colour:.75},
+  "Moiré star": {fX1:3,fX2:3.01,fY1:2,fY2:2.012,pX1:0,pX2:1.2,pY1:.7,pY2:2.6,dX1:.002,dX2:.002,dY1:.002,dY2:.002,time:200,colour:.62,lw:.5},
+  "Shadow ribbon": {shadow:true,fX1:2,fX2:2,fY1:3.006,fY2:3,pX1:1.2,pX2:2,pY1:.3,pY2:.9,dX1:.01,dX2:.006,dY1:.01,dY2:.006,time:200,colour:.95,colour2:.55,vis:.6},
+  "Rotary rosette (with rotary pendulum)": {rotary:true,fX1:2,fX2:2,fY1:3.003,fY2:3,pX1:0,pX2:.5,pY1:1.2,pY2:1.6,dX1:.006,dX2:.004,dY1:.006,dY2:.004,fR:-5.002,pR:0,dR:.004,aR:.6,aX1:.7,aX2:.4,aY1:.7,aY2:.4,time:200,colour:.05},
+  "Rainbow spiral (colour along the curve)": {rainbow:true,fade:true,fX1:2,fX2:2,fY1:2.004,fY2:2,pX1:0,pX2:.6,pY1:1.5708,pY2:2.2,dX1:.01,dX2:.006,dY1:.01,dY2:.006,time:200,colour:0,hueSpan:.8},
+};
+for (const n in PRESETS) $("preset").insertAdjacentHTML("beforeend", `<option>${n}</option>`);
+
+function cleanNums(obj){ const c = {}; for (const [k,,mn,mx] of P) if (typeof obj[k] === "number" && isFinite(obj[k])) c[k] = Math.min(mx, Math.max(mn, obj[k])); return c; }
+function load(obj, preset){
+  setPlaying(false);
+  Object.assign(S, DEFAULTS, cleanNums(obj));
+  if (preset) { O.simple = false; O.shadow = !!obj.shadow; O.rotary = !!obj.rotary; if (obj.rainbow) O.rainbow = true; if (obj.fade) O.fade = true; }
+  else { for (const k of OPTS) if (k in obj) O[k] = !!obj[k]; if ("second" in obj) O.shadow = !!obj.second; }
+  if (typeof obj.bg === "string") setBg(obj.bg);
+  syncChecks(); syncAll(); syncHelper(); ratioReadout(); fit(); galleryDirty();
+}
+$("preset").onchange = e => { if (PRESETS[e.target.value]) load(PRESETS[e.target.value], true); e.target.value = ""; };
+$("defaults").onclick = () => load({bg:"#f6f0e1", simple:false, shadow:false, fade:false, rainbow:false, pend:false, rotary:false});
+$("random").onclick = () => {
+  const r = () => Math.random(), [p,q] = RATIOS[Math.floor(r()*RATIOS.length)];
+  const base = q <= 3 ? [1,1.5,2][Math.floor(r()*3)] : 1, det = +((r()-.5)*.016).toFixed(3);
+  const ph = () => +(r()*6.28).toFixed(2), dm = () => +(.002 + r()*.012).toFixed(3);
+  load({fX1:base*p, fX2:base*p, fY1:+(base*q+det).toFixed(3), fY2:base*q,
+    pX1:ph(), pX2:ph(), pY1:ph(), pY2:ph(), dX1:dm(), dX2:dm(), dY1:dm(), dY2:dm(), time:200, colour:+r().toFixed(2), rotary:O.rotary && r() < .5,
+    fR:+((r() < .5 ? -1 : 1)*(base*[1,2,3,5][Math.floor(r()*4)] + det/2)).toFixed(3), aR:+(.3 + r()*.4).toFixed(2)}, true);
+};
+const msg = t => { $("msg").textContent = t; clearTimeout(msg.h); msg.h = setTimeout(() => $("msg").textContent = "", 5000); };
+const settingsObj = () => ({...Object.fromEntries(P.map(p => [p[0], +(+S[p[0]]).toFixed(4)])), ...Object.fromEntries(OPTS.map(k => [k, O[k]])), bg:O.bg});
+$("copy").onclick = () => copyText(JSON.stringify(settingsObj()), "Settings (as JSON)");
+$("paste").onclick = () => { $("pasteDlg").classList.toggle("hidden"); $("pasteBox").focus(); };
+$("pasteX").onclick = () => $("pasteDlg").classList.add("hidden");
+$("pasteGo").onclick = () => {
+  try { load(JSON.parse($("pasteBox").value)); $("pasteDlg").classList.add("hidden"); msg("Settings loaded."); }
+  catch { msg("That isn't valid settings JSON."); }
+};
+
+// ---- favourites (kept in this browser) ---------------------------------
+const FKEY = "harmonograph-favourites-v1";
+let favs = [], stored = true;
+try { favs = JSON.parse(localStorage.getItem(FKEY) || "[]"); if (!Array.isArray(favs)) favs = []; } catch { stored = false; }
+function saveFavs(){ try { localStorage.setItem(FKEY, JSON.stringify(favs)); } catch { stored = false; } }
+function renderFavs(){
+  $("favs").innerHTML = favs.map((f,i) => `<div class="fv"><button data-i="${i}" aria-label="Load favourite ${i+1}"><canvas width="152" height="152"></canvas></button><button class="x" data-del="${i}" aria-label="Remove favourite ${i+1}">×</button></div>`).join("");
+  favs.forEach((f,i) => {
+    const Q = {...DEFAULTS, ...cleanNums(f)}, o = {...O, ...Object.fromEntries(OPTS.map(k => [k, !!f[k]])), pend:false, bg: typeof f.bg === "string" ? f.bg : O.bg};
+    drawScene($("favs").children[i].querySelector("canvas").getContext("2d"), 152, 152, Q, o, {res:40, lw:.5});
+  });
+  $("favNote").textContent = !favs.length ? "No favourites yet. Press ♥ Save favourite to keep the current drawing here."
+    : stored ? "Kept in this browser. Click one to load it." : "Your browser won't keep these after the page closes.";
+}
+$("fav").onclick = () => { favs.unshift(settingsObj()); favs = favs.slice(0, 40); saveFavs(); renderFavs(); msg("Saved to favourites."); };
+$("favs").addEventListener("click", e => {
+  const d = e.target.closest("[data-del]"); if (d) { favs.splice(+d.dataset.del, 1); saveFavs(); renderFavs(); return; }
+  const b = e.target.closest("[data-i]"); if (b) { load(favs[+b.dataset.i]); msg("Favourite loaded."); }
+});
+
+// ---- export (only when running as a standalone file: the artifact viewer blocks downloads) ----
+const standalone = (() => { try { return window.self === window.top; } catch { return false; } })();
+function dl(name, href){ const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+if (standalone) {
+  $("exportBar").classList.remove("hidden");
+  $("exportNote").textContent = "Images use the current pan and zoom. SVG is vector, good for printing or a pen plotter.";
+  $("png").onclick = () => {
+    const N = +$("pngSize").value, c = document.createElement("canvas"); c.width = c.height = N;
+    drawScene(c.getContext("2d"), N, N, S, O, {view, k: N/700});
+    c.toBlob(b => dl("harmonograph.png", URL.createObjectURL(b)), "image/png");
+  };
+  $("svg").onclick = () => {
+    const N = 1000, k = N/700, ext = extentOf(S,O), sc = N/2/(ext*1.08)*view.zoom;
+    const tx = x => (N/2 + (x-view.cx)*sc).toFixed(2), ty = y => (N/2 - (y-view.cy)*sc).toFixed(2);
+    const a = sample(S, O, S.res), n = a.length/2 - 1;
+    const body = strokes(S, O, n).map(s => {
+      let d = ""; for (let i=s.i0;i<=s.i1;i++) d += (i===s.i0 ? "M" : "L") + tx(a[2*i]+s.dx) + "," + ty(a[2*i+1]+s.dy);
+      return `<path d="${d}" fill="none" stroke="${s.col}" stroke-opacity="${s.al.toFixed(3)}" stroke-width="${(s.w*k).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N} ${N}" width="${N}" height="${N}"><rect width="${N}" height="${N}" fill="${O.bg}"/>${body}</svg>`;
+    dl("harmonograph.svg", URL.createObjectURL(new Blob([svg], {type:"image/svg+xml"})));
+  };
+  const mime = window.MediaRecorder && cv.captureStream ? ["video/webm;codecs=vp9","video/webm","video/mp4"].find(m => MediaRecorder.isTypeSupported(m)) : null;
+  if (mime) {
+    $("rec").classList.remove("hidden");
+    $("rec").onclick = () => {
+      if (rec && rec.state === "recording") { setPlaying(false); return; }
+      const chunks = []; target = S.time > 1 ? S.time : 200; $("tTarget").textContent = target.toFixed(1);
+      rec = new MediaRecorder(cv.captureStream(30), {mimeType: mime, videoBitsPerSecond: 8e6});
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      rec.onstop = () => { dl("harmonograph." + (mime.includes("mp4") ? "mp4" : "webm"), URL.createObjectURL(new Blob(chunks, {type: mime}))); $("rec").textContent = "● Record video"; $("rec").classList.remove("live"); msg("Video saved."); };
+      S.time = 0; sync("time"); draw(); rec.start();
+      $("rec").textContent = "■ Stop recording"; $("rec").classList.add("live");
+      msg(`Recording the drawing from t = 0 to ${target.toFixed(1)}. Speed sets the video length.`);
+      playing = false; setPlaying(true);
+    };
+  }
+}
+
+setBg(O.bg); syncChecks(); syncAll(); syncHelper(); ratioReadout(); renderFavs(); draw();
+}
+</script>
+</body>
+</html>
